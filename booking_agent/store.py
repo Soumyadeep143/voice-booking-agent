@@ -1,17 +1,21 @@
 """Local SQLite inventory, atomic booking and turn-by-turn call records."""
+
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+from typing import Literal, cast
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from .flow import GREETING, TERMINAL, Slot, State, step
+from .flow import GREETING, TERMINAL, Event, Slot, State, step
+from .schema import BookingRecord, CallRecord, Channel, Speaker, TurnRecord
 
 IST = ZoneInfo("Asia/Kolkata")
 
 
-def timestamp():
+def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
@@ -24,11 +28,11 @@ class CallClosed(Exception):
 
 
 class Store:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path) -> None:
         self.path = path
 
     @contextmanager
-    def connection(self):
+    def connection(self) -> Iterator[sqlite3.Connection]:
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
@@ -38,7 +42,7 @@ class Store:
         finally:
             db.close()
 
-    def initialize(self):
+    def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as db:
             db.executescript("""
@@ -65,7 +69,7 @@ class Store:
             if db.execute("SELECT 1 FROM slots LIMIT 1").fetchone() is None:
                 self.seed(db)
 
-    def ready(self):
+    def ready(self) -> bool:
         try:
             with self.connection() as db:
                 return db.execute("SELECT 1 FROM slots LIMIT 1").fetchone() is not None
@@ -73,7 +77,7 @@ class Store:
             return False
 
     @staticmethod
-    def seed(db):
+    def seed(db: sqlite3.Connection) -> None:
         today = datetime.now(IST).date()
         for i in range(1, 7):
             day = today + timedelta(days=(i + 1) // 2)
@@ -82,34 +86,48 @@ class Store:
             db.execute("INSERT INTO slots VALUES (?, ?, ?, ?)", (f"slot-{i}", i, start.isoformat(), label))
 
     @staticmethod
-    def available(db):
+    def available(db: sqlite3.Connection) -> list[Slot]:
         now = datetime.now(IST).isoformat(timespec="seconds")
-        return [Slot(**dict(row)) for row in db.execute("""
+        return [
+            Slot(**dict(row))
+            for row in db.execute(
+                """
             SELECT s.* FROM slots s LEFT JOIN bookings b ON b.slot_id = s.id
             WHERE b.id IS NULL AND s.starts_at > ? ORDER BY s.number
-        """, (now,))]
+        """,
+                (now,),
+            )
+        ]
 
     @staticmethod
-    def add_turn(db, call_id, speaker, text, channel, at):
-        db.execute("INSERT INTO turns (call_id,speaker,text,channel,at) VALUES (?,?,?,?,?)",
-                   (call_id, speaker, text, channel, at))
+    def add_turn(
+        db: sqlite3.Connection, call_id: str, speaker: Speaker, text: str, channel: Channel | Literal["system"], at: str
+    ) -> None:
+        db.execute(
+            "INSERT INTO turns (call_id,speaker,text,channel,at) VALUES (?,?,?,?,?)",
+            (call_id, speaker, text, channel, at),
+        )
 
-    def create_call(self):
+    def create_call(self) -> CallRecord:
         with self.connection() as db:
             call_id, now = uuid4().hex, timestamp()
-            greeting = (GREETING if self.available(db) else
-                        "Welcome to Studio Desk. There are no open slots right now. Say end call to finish.")
-            db.execute("INSERT INTO calls (id,state,created_at,updated_at) VALUES (?,?,?,?)",
-                       (call_id, State.CHOOSE, now, now))
+            greeting = (
+                GREETING
+                if self.available(db)
+                else "Welcome to Studio Desk. There are no open slots right now. Say end call to finish."
+            )
+            db.execute(
+                "INSERT INTO calls (id,state,created_at,updated_at) VALUES (?,?,?,?)", (call_id, State.CHOOSE, now, now)
+            )
             self.add_turn(db, call_id, "agent", greeting, "system", now)
             return self.snapshot(db, call_id)
 
-    def get_call(self, call_id):
+    def get_call(self, call_id: str) -> CallRecord:
         with self.connection() as db:
             db.execute("BEGIN")
             return self.snapshot(db, call_id)
 
-    def apply_turn(self, call_id, revision, event, text, channel):
+    def apply_turn(self, call_id: str, revision: int, event: Event, text: str, channel: Channel) -> CallRecord:
         with self.connection() as db:
             # Lock before checking availability, so two confirmations never take the same slot.
             db.execute("BEGIN IMMEDIATE")
@@ -130,20 +148,33 @@ class Store:
                 reply = f"{reply} Your reference is {ref}."
             self.add_turn(db, call_id, "caller", "[Silence]" if event == "silence" else text, channel, now)
             self.add_turn(db, call_id, "agent", reply, "system", now)
-            db.execute("""UPDATE calls SET state=?, selected_slot_id=?, silent_turns=?, updated_at=?,
+            db.execute(
+                """UPDATE calls SET state=?, selected_slot_id=?, silent_turns=?, updated_at=?,
                           revision = revision + 1 WHERE id=?""",
-                       (outcome.state, outcome.selected_slot_id, outcome.silent_turns, now, call_id))
+                (outcome.state, outcome.selected_slot_id, outcome.silent_turns, now, call_id),
+            )
             return self.snapshot(db, call_id)
 
-    def snapshot(self, db, call_id):
+    def snapshot(self, db: sqlite3.Connection, call_id: str) -> CallRecord:
         call = db.execute("SELECT * FROM calls WHERE id = ?", (call_id,)).fetchone()
         if call is None:
             raise KeyError(call_id)
-        booking = db.execute("""SELECT b.id, b.slot_id, b.created_at, s.starts_at, s.label
+        booking = db.execute(
+            """SELECT b.id, b.slot_id, b.created_at, s.starts_at, s.label
                               FROM bookings b JOIN slots s ON s.id=b.slot_id WHERE b.call_id=?""",
-                             (call_id,)).fetchone()
+            (call_id,),
+        ).fetchone()
         turns = db.execute("SELECT speaker,text,channel,at FROM turns WHERE call_id=? ORDER BY id", (call_id,))
-        return {"call_id": call_id, "state": call["state"], "selected_slot_id": call["selected_slot_id"],
-                "revision": call["revision"], "created_at": call["created_at"], "updated_at": call["updated_at"],
-                "booking": dict(booking) if booking else None, "available_slots": [vars(s) for s in self.available(db)],
-                "transcript": [dict(turn) for turn in turns]}
+        return {
+            "call_id": call_id,
+            "state": State(call["state"]),
+            "selected_slot_id": call["selected_slot_id"],
+            "revision": call["revision"],
+            "created_at": call["created_at"],
+            "updated_at": call["updated_at"],
+            "booking": cast(BookingRecord, dict(booking)) if booking else None,
+            "available_slots": [
+                {"id": s.id, "number": s.number, "starts_at": s.starts_at, "label": s.label} for s in self.available(db)
+            ],
+            "transcript": [cast(TurnRecord, dict(turn)) for turn in turns],
+        }

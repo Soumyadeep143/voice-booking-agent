@@ -10,3 +10,5 @@ data
 *.sqlite3*
 docs
 tests
+.coverage
+.mypy_cache

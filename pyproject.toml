@@ -4,3 +4,20 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["booking_agent", "scripts/text_demo.py"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["faster_whisper", "faster_whisper.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+branch = true
+source = ["booking_agent"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 85

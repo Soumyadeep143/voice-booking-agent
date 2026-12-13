@@ -1,13 +1,16 @@
 # Studio Desk · Voice Booking Agent
 
 ![Tests](https://img.shields.io/badge/local%20tests-14%20passed-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-92.72%25-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/Soumyadeep143/voice-booking-agent/main)](https://github.com/Soumyadeep143/voice-booking-agent/commits/main/)
 
 A browser voice agent that confirms a studio visit, reserves the slot in SQLite, and saves the call transcript. No paid API keys.
 
-![Studio Desk showing a confirmed booking, live transcript, downloadable call record and the remaining slots](docs/studio-desk.png)
+![Actual browser session: the caller types option two and yes; the transcript updates and the booked slot disappears](docs/studio-desk-demo.gif)
+
+[View the still screenshot](docs/studio-desk.png).
 
 ## What the demo shows
 
@@ -44,14 +47,14 @@ python -m uvicorn booking_agent.app:app --host 127.0.0.1 --port 8000
 
 Open **http://127.0.0.1:8000**. Click **Start call**, type `option two`, then `yes`. Click **Download call JSON** to save the transcript and booking reference. Or run `python scripts/text_demo.py` from a second terminal for the same booking flow over HTTP.
 
-### Docker Compose
+### Deploy locally with Docker Compose
 
 ```sh
 cp .env.example .env
 docker compose up --build --wait --wait-timeout 45
 ```
 
-The service runs as a non-root user, binds to localhost, and uses a named volume for the database across restarts. `/healthz` checks database readiness. `docker compose down` stops the service; use `docker compose down --volumes` only when you want to delete the local call records. Dependencies are pinned at the direct-requirement level.
+The service runs as a non-root user and binds to localhost. The SQLite file is the only application state: it contains reservations, slots, and transcripts. The named volume keeps that file across restarts. If enabled, Whisper can also cache its downloaded model there; that cache is not user data. `/healthz` checks database readiness. `docker compose down` stops the service; use `docker compose down --volumes` only when you want to delete the local call records. Dependencies are pinned at the direct-requirement level.
 
 ### Voice without a paid key
 
@@ -85,8 +88,12 @@ For PowerShell, set `$env:ENABLE_LOCAL_WHISPER = "1"` before running Uvicorn. Fo
 ```sh
 python -m pip install -r requirements-dev.txt
 python -m ruff check .
-python -m pytest -q
+python -m ruff format --check .
+python -m mypy
+python -m pytest --cov --cov-report=term-missing
 ```
+
+The v1.0.0 run measured **92.72% combined statement and branch coverage** for `booking_agent` (Python backend only; not JavaScript or live-device audio).
 
 - Confirmation and saved call record, including across a restart
 - Competing confirmations for one slot, with the losing caller offered a retry
@@ -117,6 +124,10 @@ On the first run, SQLite seeds six slots across the next three days in IST. To s
 | 47–60s | Explain the shared state machine and what the tests cover. Clarify that the studio is fictional. |
 
 Use the [full recording script](DEMO.md) for timing and narration. Test audio before recording or use the keyboard fallback.
+
+## Project links
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 ## License
 
