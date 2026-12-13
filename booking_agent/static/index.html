@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Studio Desk | Voice booking</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <a class="brand" href="/" aria-label="Studio Desk home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span> Studio Desk</a>
+      <span class="tag">Local demo</span>
+    </header>
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">VOICE BOOKING AGENT</p>
+        <h1 id="page-title">Book a studio visit.</h1>
+        <p>A 30-minute visit, booked through a conversation. Use your microphone or type each turn.</p>
+      </section>
+      <div class="layout">
+        <section class="card conversation" aria-labelledby="call-title">
+          <div class="card-header">
+            <div><h2 id="call-title">Call transcript</h2><span id="call-id" class="sub">No active call</span></div>
+            <span class="tag state" id="state" role="status">Ready</span>
+          </div>
+          <div id="transcript" class="transcript" role="log" aria-label="Call turns" tabindex="0">
+            <div class="empty"><p>Start a call to see the conversation here.</p></div>
+          </div>
+          <div class="console">
+            <form id="turn-form">
+              <label for="text" class="sr-only">Type your reply</label>
+              <input id="text" type="text" placeholder="Type a reply, e.g. option two" autocomplete="off" maxlength="300" disabled>
+              <button id="send" class="primary" type="submit" disabled>Send</button>
+            </form>
+            <div class="controls">
+              <button id="start" class="primary" type="button">Start call</button>
+              <button id="mic" type="button" disabled>Use mic</button>
+              <button id="silence" class="subtle" type="button" disabled>Simulate silence</button>
+              <a id="record" class="record" hidden>Download call JSON</a>
+            </div>
+            <p id="notice" class="notice" role="status">No API keys needed. Text mode works without microphone access.</p>
+          </div>
+        </section>
+        <aside class="sidebar" aria-label="Booking and audio settings">
+          <section class="card" aria-labelledby="slots-title">
+            <div class="card-header"><div><h2 id="slots-title">Open slots</h2><span class="sub">India Standard Time · 30 min</span></div></div>
+            <ol id="slots" class="slots"><li class="sub">Start a call to see availability.</li></ol>
+            <div class="confirmation" id="confirmation" hidden></div>
+          </section>
+          <section class="card audio" aria-labelledby="audio-title">
+            <h2 id="audio-title">Audio settings</h2>
+            <label for="stt">Speech recognition</label>
+            <select id="stt"><option value="browser">Browser speech</option><option value="local" disabled>Local Whisper</option></select>
+            <label class="toggle"><input id="tts" type="checkbox" checked> Speak agent replies</label>
+            <p id="audio-help" class="sub">Browser speech may use your browser vendor's online service. Text is always available.</p>
+          </section>
+        </aside>
+      </div>
+      <footer>Demo availability. Reservations and transcripts are saved in the local database.</footer>
+    </main>
+  </div>
+</body>
+</html>
