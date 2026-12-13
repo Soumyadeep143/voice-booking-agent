@@ -2,7 +2,7 @@
 
 ![Tests](https://img.shields.io/badge/local%20tests-14%20passed-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.10%20%7C%203.12-blue)
-![License](https://img.shields.io/badge/license-not%20specified-lightgrey)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/Soumyadeep143/voice-booking-agent/main)](https://github.com/Soumyadeep143/voice-booking-agent/commits/main/)
 
 A browser voice agent that confirms a studio visit, reserves the slot in SQLite, and saves the call transcript. No paid API keys.
@@ -120,4 +120,4 @@ Use the [full recording script](DEMO.md) for timing and narration. Test audio be
 
 ## License
 
-No license specified yet.
+Released under the [MIT License](LICENSE).
