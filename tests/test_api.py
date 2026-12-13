@@ -68,3 +68,11 @@ def test_local_audio_route_rejects_unavailable_and_invalid_payloads(tmp_path, mo
         assert client.post('/api/transcribe', headers=headers).status_code == 400
         assert client.post('/api/transcribe', headers=headers, content=b'x' * (2 * 1024 * 1024 + 1)).status_code == 413
         assert client.post('/api/transcribe', headers={'X-Studio-Audio': '1'}, content=b'x').status_code == 415
+
+
+def test_health_check_reports_missing_schema(tmp_path):
+    db = tmp_path / 'demo.sqlite3'
+    with TestClient(create_app(db)) as client:
+        assert client.get('/healthz').json() == {'status': 'ok'}
+        db.unlink()
+        assert client.get('/healthz').status_code == 503

@@ -1,8 +1,8 @@
+import logging
+import os
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from io import BytesIO
-import logging
-import os
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -63,6 +63,12 @@ def create_app(db_path: Path | None = None):
     @app.get("/", include_in_schema=False)
     def home():
         return FileResponse(STATIC_DIR / "index.html")
+
+    @app.get("/healthz", include_in_schema=False)
+    def health():
+        if not store.ready():
+            raise HTTPException(503, "Booking database unavailable")
+        return {"status": "ok"}
 
     @app.get("/api/config")
     def config():

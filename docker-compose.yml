@@ -1,0 +1,23 @@
+services:
+  studio-desk:
+    build:
+      context: .
+      args:
+        INSTALL_LOCAL_WHISPER: ${ENABLE_LOCAL_WHISPER:-0}
+    environment:
+      ENABLE_LOCAL_WHISPER: ${ENABLE_LOCAL_WHISPER:-0}
+      WHISPER_MODEL: ${WHISPER_MODEL:-tiny.en}
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-8000}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - studio-data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+volumes:
+  studio-data:

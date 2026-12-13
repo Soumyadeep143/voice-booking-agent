@@ -1,8 +1,8 @@
 """Local SQLite inventory, atomic booking and turn-by-turn call records."""
+import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
-import sqlite3
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -64,6 +64,13 @@ class Store:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM slots LIMIT 1").fetchone() is None:
                 self.seed(db)
+
+    def ready(self):
+        try:
+            with self.connection() as db:
+                return db.execute("SELECT 1 FROM slots LIMIT 1").fetchone() is not None
+        except sqlite3.Error:
+            return False
 
     @staticmethod
     def seed(db):

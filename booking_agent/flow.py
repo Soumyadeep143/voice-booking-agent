@@ -1,7 +1,7 @@
 """Pure booking state machine: audio and persistence are deliberately outside it."""
+import re
 from dataclasses import dataclass
 from enum import Enum
-import re
 
 
 class State(str, Enum):
